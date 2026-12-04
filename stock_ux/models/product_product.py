@@ -4,11 +4,38 @@
 ##############################################################################
 import statistics
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class ProductProduct(models.Model):
     _inherit = "product.product"
+
+    @api.model
+    def _add_missing_default_values(self, values):
+        # same as product.template: is_storable is inherited and would keep the default in cache
+        values = super()._add_missing_default_values(values)
+        if values.get("type") != "consu":
+            values.pop("is_storable", None)
+        return values
+
+    def _update_orderpoints_qty_to_order(self):
+        """Mark the orderpoints of these products for recomputation of the stored qty_to_order_computed.
+
+        Use it when the stock changes without touching the move state, date or demand, which are
+        the only move fields the computation depends on.
+        """
+        products = self.filtered("is_storable")
+        if not products:
+            return
+        products.invalidate_recordset(["qty_available", "virtual_available"])
+        orderpoints = (
+            self.env["stock.warehouse.orderpoint"]
+            .sudo()
+            .with_context(active_test=False)
+            .search([("product_id", "in", products.ids)])
+        )
+        orderpoints.invalidate_recordset(["qty_forecast", "qty_to_order"])
+        self.env.add_to_compute(orderpoints._fields["qty_to_order_computed"], orderpoints)
 
     def get_product_rotation(self, location=False, compute_stdev=False):
         self.ensure_one()

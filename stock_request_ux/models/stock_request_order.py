@@ -3,57 +3,57 @@
 # directory
 ##############################################################################
 
-from odoo import api, fields, models
+from odoo import Command, api, fields, models
 
 
 class StockRequestOrder(models.Model):
     _inherit = "stock.request.order"
     _order = "id desc"
 
-    # este pickings es analogo al pickings de venta pero implementado mas facil
-    # odoo en ventas agrega un campo en el procurement group y related en
-    # picking pero a la larga esta trayendo todos los pickings que tengan
-    # el procurment group de la venta. Nosotros hacemos similar buscando los
-    # pickings que tengan mismo procurement group que el request order
-    # como al final tmb se puede cancelar una linea (stock request), lo
-    # implementamos en las lineas directamente el cancelar
-    picking_ids = fields.One2many(
-        compute="_compute_picking_ids",
-    )
-    picking_count = fields.Integer(
-        compute="_compute_picking_ids",
-    )
-    procurement_group_id = fields.Many2one(
-        copy=False,
-    )
     warehouse_id = fields.Many2one(
         change_default=True,
     )
-
-    @api.depends("procurement_group_id")
-    def _compute_picking_ids(self):
-        sro_with_procurement = self.filtered("procurement_group_id")
-        (self - sro_with_procurement).update({"picking_ids": self.env["stock.picking"], "picking_count": 0})
-        for rec in sro_with_procurement:
-            all_moves = self.env["stock.move"].search([("group_id", "=", rec.procurement_group_id.id)])
-            rec.picking_ids = all_moves.mapped("picking_id")
-            rec.picking_count = len(rec.picking_ids)
-
-    @api.model_create_multi
-    def create(self, vals_list):
-        recs = super().create(vals_list)
-        for rec in recs:
-            if not rec.procurement_group_id:
-                # setamos al group el partner del warehouse
-                # para que se propague a los pickings
-                group = self.env["procurement.group"].create({})
-                rec.procurement_group_id = group.id
-                for stock_rq in rec.stock_request_ids:
-                    stock_rq.write({"procurement_group_id": rec.procurement_group_id.id})
-        return recs
+    # Referencia generada automáticamente para agrupar los movimientos de la
+    # orden en un único picking (análogo a ``sale.order.stock_reference_ids``).
+    # Es independiente de ``reference_ids`` (las referencias que carga el
+    # usuario a mano) y sirve como anclaje idempotente por orden.
+    stock_reference_ids = fields.Many2many(
+        "stock.reference",
+        "stock_request_order_default_reference_rel",
+        "order_id",
+        "reference_id",
+        string="Default Grouping Reference",
+        copy=False,
+    )
 
     @api.onchange("route_id")
-    def onchange_procurement_group_id(self):
+    def onchange_route_id(self):
         for line in self.stock_request_ids:
             if self.route_id.id in line.route_ids.ids:
                 line.route_id = self.route_id.id
+
+    def _prepare_reference_vals(self):
+        self.ensure_one()
+        return {"name": self.name}
+
+    def _get_default_stock_reference(self):
+        """Referencia por defecto para agrupar los movimientos de la orden.
+
+        En Odoo 19 el agrupamiento de movimientos en un mismo picking dejó de
+        basarse en el procurement group y pasa a basarse en ``reference_ids``
+        (modelo ``stock.reference``). Un movimiento sin referencia nunca se
+        fusiona con un picking existente (ver
+        ``stock.move._search_picking_for_assignation``), por lo que sin este
+        default cada línea de la orden termina generando su propio picking.
+
+        Generamos (una sola vez) una referencia por orden y la guardamos en
+        ``stock_reference_ids`` para que todas sus líneas se agrupen en un único
+        picking sin tener que cargar la referencia a mano —replicando el
+        comportamiento documentado en el campo ``reference_ids``— y sin depender
+        de una búsqueda por nombre (el nombre de la orden es único solo por
+        compañía).
+        """
+        self.ensure_one()
+        if not self.stock_reference_ids:
+            self.stock_reference_ids = [Command.create(self._prepare_reference_vals())]
+        return self.stock_reference_ids

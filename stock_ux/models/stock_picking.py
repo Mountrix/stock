@@ -34,16 +34,19 @@ class StockPicking(models.Model):
 
         # Check number of packages restriction
         restricted_pickings = self.filtered(
-            lambda x: x.picking_type_id.code == "outgoing"
-            and x.picking_type_id.restrict_number_package
-            and not x.number_of_packages
+            lambda x: (
+                x.picking_type_id.code == "outgoing"
+                and x.picking_type_id.restrict_number_package
+                and not x.number_of_packages
+            )
         )
         if restricted_pickings:
             raise UserError(_("The number of packages cannot be 0"))
 
         return super().button_validate()
 
-    def unlink(self):
+    @api.ondelete(at_uninstall=False)
+    def _check_block_picking_deletion(self):
         """
         To avoid errors we block deletion of pickings in other state than
         draft or cancel
@@ -64,7 +67,6 @@ class StockPicking(models.Model):
                     not_del_pickings.ids,
                 )
             )
-        return super().unlink()
 
     def copy(self, default=None):
         for picking in self:

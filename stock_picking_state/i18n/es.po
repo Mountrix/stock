@@ -1,28 +1,40 @@
 # Translation of Odoo Server.
 # This file contains the translation of the following modules:
 # 	* stock_picking_state
-# 
+#
 # Translators:
 # ADHOC - Bot <transbot@adhoc.com.ar>, 2025
-# 
+#
 msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0+e\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2025-11-20 18:57+0000\n"
+"POT-Creation-Date: 2026-09-22 18:35+0000\n"
 "PO-Revision-Date: 2025-11-20 18:57+0000\n"
 "Last-Translator: ADHOC - Bot <transbot@adhoc.com.ar>, 2025\n"
 "Language-Team: Spanish (https://app.transifex.com/adhoc/teams/46451/es/)\n"
+"Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: \n"
-"Language: es\n"
-"Plural-Forms: nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;\n"
+"Plural-Forms: nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? "
+"1 : 2;\n"
 
 #. module: stock_picking_state
 #: model:ir.model.fields.selection,name:stock_picking_state.selection__stock_picking_state_detail__state__cancel
 msgid "Cancelled"
 msgstr "Cancelado"
+
+#. module: stock_picking_state
+#: model:ir.model.fields,help:stock_picking_state.field_stock_picking__state_detail_id
+msgid ""
+"Configurable sub-status within the transfer status (e.g. within 'Ready': 'In "
+"preparation', 'In control'). It is filtered by the transfer status and the "
+"operation type."
+msgstr ""
+"Sub-estado configurable dentro del estado del traslado (por ej. dentro de "
+"'Listo': 'En preparación', 'En control'). Se filtra según el estado y el "
+"tipo de operación."
 
 #. module: stock_picking_state
 #: model:ir.model.fields,field_description:stock_picking_state.field_stock_picking_state_detail__create_uid
@@ -49,6 +61,11 @@ msgstr "Hecho"
 #: model:ir.model.fields.selection,name:stock_picking_state.selection__stock_picking_state_detail__state__draft
 msgid "Draft"
 msgstr "Borrador"
+
+#. module: stock_picking_state
+#: model:ir.model.fields.selection,name:stock_picking_state.selection__stock_picking_state_detail__picking_type__dropship
+msgid "Dropship"
+msgstr ""
 
 #. module: stock_picking_state
 #: model:ir.model.fields,field_description:stock_picking_state.field_stock_picking__id

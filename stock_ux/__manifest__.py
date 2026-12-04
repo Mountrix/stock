@@ -19,7 +19,7 @@
 ##############################################################################
 {
     "name": "Stock UX",
-    "version": "19.0.1.3.0",
+    "version": "19.0.1.26.0",
     "category": "Warehouse Management",
     "sequence": 14,
     "summary": "",
@@ -27,6 +27,7 @@
     "website": "www.adhoc.com.ar",
     "images": [],
     "depends": [
+        "mail",
         "sale_stock",
     ],
     "data": [
@@ -38,6 +39,7 @@
         "views/stock_move_views.xml",
         "views/stock_move_line_views.xml",
         "views/stock_warehouse_orderpoint_views.xml",
+        "views/stock_route_views.xml",
         "views/stock_backorder_confirmation_views.xml",
         "views/stock_return_picking_views.xml",
         "views/stock_picking_type_views.xml",
@@ -45,11 +47,13 @@
         "views/report_deliveryslip.xml",
         "views/res_config_settings_views.xml",
         "wizards/stock_operation_wizard_views.xml",
+        "wizards/stock_product_zpl_views.xml",
         "report/ir.action.reports.xml",
         "report/picking_templates.xml",
         "views/res_company_views.xml",
         "views/stock_quant_views.xml",
         "report/stock_picking_operations.xml",
+        "report/report_stockinventory.xml",
         "data/ir_cron.xml",
     ],
     "installable": True,

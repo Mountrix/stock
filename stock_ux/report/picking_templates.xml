@@ -74,6 +74,96 @@
     </t>
 </template>
 
+<template id="stock_ux.custom_barcode_transfer_template_view_zpl">
+    <t t-set="label_count" t-value="0"/>
+    <t t-as="l" t-foreach="docs">
+        <t t-as="o" t-foreach="l.line_ids">
+            <t t-as="i" t-foreach="range(0,int(o.move_quantity))">
+                <t t-set="label_count" t-value="label_count + 1"/>
+                <t t-if="label_count % 2 != 0">
+^XA
+^CI28
+^LH0,0
+
+^FO250,10
+^A0N,20,25^FD<t t-esc="o.move_id.picking_id.date_done" t-options="{'widget': 'date'}"/>^FS
+
+^FO10,40
+^A0N,40,30
+^TBN,360,40
+^FD<t t-esc="o.move_id.product_id.display_name"/>^FS
+
+^FO10,90
+^BY3
+^BCN,60,Y,N,N,A
+^FD<t t-esc="o.move_id.product_id.barcode"/>^FS
+                </t>
+                <t t-if="label_count % 2 == 0">
+^FX Second label
+^LH445,0
+^FO250,10
+^A0N,20,25^FD<t t-esc="o.move_id.picking_id.date_done" t-options="{'widget': 'date'}"/>^FS
+^FO10,40
+^A0N,40,30
+^TBN,360,40
+^FD<t t-esc="o.move_id.product_id.display_name"/>^FS
+^FO10,90
+^BY3
+^BCN,60,Y,N,N,A
+^FD<t t-esc="o.move_id.product_id.barcode"/>^FS
+^XZ
+                </t>
+            </t>
+        </t>
+    </t>
+    <t t-if="label_count % 2 != 0"> ^PQ1,0,1,Y^XZ </t>
+</template>
+
+<template id="stock_ux.custom_product_barcode_zpl">
+    <t t-set="label_count" t-value="0"/>
+    <t t-as="l" t-foreach="docs">
+        <t t-as="o" t-foreach="l.product_line_ids">
+            <t t-as="i" t-foreach="range(0,int(o.quantity))">
+                <t t-set="label_count" t-value="label_count + 1"/>
+                <t t-if="label_count % 2 != 0">
+^XA
+^CI28
+^LH0,0
+
+^FO250,10
+^A0N,20,25^FD<t t-esc="context_timestamp(datetime.datetime.now()).strftime('%d/%m/%Y')"/>^FS
+
+^FO10,40
+^A0N,40,30
+^TBN,360,40
+^FD<t t-esc="o.product_id.display_name"/>^FS
+
+^FO10,90
+^BY3
+^BCN,60,Y,N,N,A
+^FD<t t-esc="o.product_id.barcode"/>^FS
+                </t>
+                <t t-if="label_count % 2 == 0">
+^FX Second label
+^LH445,0
+^FO250,10
+^A0N,20,25^FD<t t-esc="context_timestamp(datetime.datetime.now()).strftime('%d/%m/%Y')"/>^FS
+^FO10,40
+^A0N,40,30
+^TBN,360,40
+^FD<t t-esc="o.product_id.display_name"/>^FS
+^FO10,90
+^BY3
+^BCN,60,Y,N,N,A
+^FD<t t-esc="o.product_id.barcode"/>^FS
+^XZ
+                </t>
+            </t>
+        </t>
+    </t>
+    <t t-if="label_count % 2 != 0"> ^PQ1,0,1,Y^XZ </t>
+</template>
+
 <template id="stock_ux.custom_label_transfer_template_view_pdf">
     <t t-call="web.basic_layout">
         <t t-foreach="docs" t-as="picking">
@@ -85,6 +175,7 @@
             <t t-foreach="range(qty)" t-as="item">
                 <t t-set="numero" t-value="numero + 1"/>
                 <t t-translation="off">
+                    <!--inicio encabezado-->
                     <div class="container" style="page-break-before: always;">
                         <div name="section0" class="row">
                             <div class="col-12" style="page-break-before: always;">
@@ -136,7 +227,10 @@
                                 </t>
                             </div>
                         </div>
+
+                        <!--Fin encabezado-->
                         <hr style="border-top: 1px solid black"/>
+                        <!-- Inicio destino -->
                         <div style="font-weight: normal;">Destinatario:</div>
                         <h4 style="font-weight: normal;">
                             <t t-if="picking.partner_id.parent_id">
@@ -146,6 +240,7 @@
                                 <t t-out="picking.partner_id.name"/>
                             </t>
                         </h4>
+
                         <t t-out="picking.partner_id.street"/>
                         <br/>
                         [<t class="oe_inline" t-out="picking.partner_id.zip"/>]
@@ -164,7 +259,10 @@
                                 </t>
                             </t>
                         </div>
+                        <!-- Fin destino -->
                         <hr style="border-top: 1px solid black"/>
+                        <!--Inicio pie-->
+
                         <t t-if="picking._fields.get('carrier_id') and picking.carrier_id">
                             Transportista: <t t-out="picking.carrier_id.name"/>
                         </t>
@@ -177,10 +275,13 @@
                                  t-att-src="'/report/barcode/?barcode_type=%s&amp;value=%s&amp;width=%s&amp;height=%s' % ('Code128', picking.name, 400, 40)"
                                  alt="barcode" style="height:40px"/>
                         </div>
+
                         <div style="text-align: center;">
                             <t t-out="picking.name"/>
                         </div>
+
                         <br/>
+
                         <table class="table table-bordered" style="width:100%; border: 1px solid black;">
                             <thead>
                                 <tr>
@@ -203,57 +304,11 @@
                                 </tr>
                             </tbody>
                         </table>
+                        <!--Fin pie-->
                     </div>
                 </t>
             </t>
         </t>
     </t>
-</template>
-
-<template id="stock_ux.custom_barcode_transfer_template_view_zpl">
-    <t t-set="numero" t-value="0"/>
-        <t t-as="l" t-foreach="docs">
-            <t t-as="o" t-foreach="l.line_ids">
-                <t t-as="i" t-foreach="range(0,int(o.move_quantity))">
-                    <t t-set="numero" t-value="numero + 1"/>
-                        <t t-if="numero % 2 != 0 ">
-^XA
-^CI28
-^LH0,0
-^FO20,10,0
-
-^FO250,10
-^A0N,20,25^FD<t t-esc="o.move_id.picking_id.date_done" t-options="{'widget': 'date'}"/>^FS
-
-^FO10,40
-^A0N,40,30
-^TBN,360,40
-^FD<t t-esc="o.move_id.product_id.display_name"/>^FS
-
-^FO10,90
-^BY3
-^BCN,60,Y,N,N,A
-^FD<t t-esc="o.move_id.product_id.barcode"/>^FS
-                        </t>
-                        <t t-if="numero % 2 == 0 ">
-^FX Nueva etiqueta
-^LH445,0
-^FO20,10,0
-^FO250,10
-^A0N,20,25^FD<t t-esc="o.move_id.picking_id.date_done" t-options="{'widget': 'date'}"/>^FS
-^FO10,40
-^A0N,40,30
-^TBN,360,40
-^FD<t t-esc="o.move_id.product_id.display_name"/>^FS
-^FO10,90
-^BY3
-^BCN,60,Y,N,N,A
-^FD<t t-esc="o.move_id.product_id.barcode"/>^FS
-^XZ
-                        </t>
-                    </t>
-                </t>
-            </t>
-<t t-if="numero % 2 != 0 "> ^PQ1,0,1,Y^XZ </t>
 </template>
 </odoo>

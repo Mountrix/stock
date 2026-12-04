@@ -8,17 +8,6 @@ from odoo import api, fields, models
 class StockRequest(models.Model):
     _inherit = "stock.request"
 
-    picking_ids = fields.One2many(
-        compute="_compute_picking_ids",
-    )
-    picking_count = fields.Integer(
-        compute="_compute_picking_ids",
-    )
-    # clean this field because of _check_product_stock_request
-    # and the fact that we add copy=True to stock_request_ids
-    procurement_group_id = fields.Many2one(
-        copy=False,
-    )
     order_id = fields.Many2one(
         ondelete="cascade",
     )
@@ -29,15 +18,6 @@ class StockRequest(models.Model):
         if self.order_id.route_id.id in self.route_ids.ids:
             self.route_id = self.order_id.route_id.id
         return res
-
-    @api.depends("allocation_ids")
-    def _compute_picking_ids(self):
-        sro_with_procurement = self.filtered("procurement_group_id")
-        (self - sro_with_procurement).update({"picking_ids": self.env["stock.picking"], "picking_count": 0})
-        for rec in sro_with_procurement:
-            all_moves = self.env["stock.move"].search([("group_id", "=", rec.procurement_group_id.id)])
-            rec.picking_ids = all_moves.mapped("picking_id")
-            rec.picking_count = len(rec.picking_ids)
 
     # DEPRECATED def action_cancel(self):
 
@@ -55,21 +35,35 @@ class StockRequest(models.Model):
             # cosas que ya se entregaron parcialmente)
             to_cancel_moves._action_cancel()
             rec.order_id.message_post(
-                body=self.env._('Cancel remaining call for line "%s" (id %s), line ' "qty updated from %s to %s")
+                body=self.env._('Cancel remaining call for line "%s" (id %s), line qty updated from %s to %s')
                 % (rec.name, rec.id, old_product_uom_qty, rec.qty_done)
             )
             rec.check_done()
+
+    def _prepare_procurement_values(self, reference_ids=False):
+        values = super()._prepare_procurement_values(reference_ids=reference_ids)
+        # Si la línea pertenece a una orden y no se cargaron referencias a mano,
+        # inyectamos una referencia por defecto por orden para que todas las
+        # líneas se agrupen en un único picking (ver
+        # StockRequestOrder._get_default_stock_reference). En Odoo 19 el
+        # agrupamiento se basa en reference_ids, no en el procurement group.
+        if self.order_id and not values.get("reference_ids"):
+            values["reference_ids"] = self.order_id._get_default_stock_reference()
+        return values
 
     def _action_launch_procurement_rule(self):
         """TODO we could create an option or check if procurement_jit
         is installed
         """
         res = super()._action_launch_procurement_rule()
-        for rec in self:
-            reassign = rec.picking_ids.filtered(
-                lambda x: x.state == "confirmed" or (x.state in ["waiting", "assigned"] and not x.printed)
-            ).sudo()
-            if reassign:
-                reassign.do_unreserve()
-                reassign.action_assign()
+        # Las líneas de una orden comparten picking (ver _prepare_procurement_values), así que
+        # reasignar línea por línea libera y reserva el mismo picking una vez por línea.
+        reassign = (
+            self.mapped("picking_ids")
+            .filtered(lambda x: x.state == "confirmed" or (x.state in ["waiting", "assigned"] and not x.printed))
+            .sudo()
+        )
+        if reassign:
+            reassign.do_unreserve()
+            reassign.action_assign()
         return res

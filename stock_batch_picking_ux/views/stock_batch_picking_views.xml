@@ -24,6 +24,7 @@
         <field name="inherit_id" ref="stock_picking_batch.stock_picking_batch_tree"/>
         <field name="arch" type="xml">
             <field name="name" position="after">
+                <field name="partner_id" optional="show"/>
                 <field name="picking_type_code"/>
             </field>
         </field>
@@ -36,52 +37,63 @@
         <field name="inherit_id" ref="stock_picking_batch.stock_picking_batch_form"/>
         <field name="arch" type="xml">
 
+            <!-- No permitir cargar traslados hasta elegir el tipo de operación:
+                 sin tipo, allowed_picking_ids nativo no filtra por picking_type y
+                 ofrece todos los traslados de la compañía (recepciones, entregas,
+                 internos mezclados). Forzamos el orden tipo → traslados.
+
+                 El acotado por cliente va acá, como dominio del campo, y no
+                 dentro de allowed_picking_ids: ese lo usa el _sanity_check
+                 nativo (ver comentario en el modelo). -->
+            <field name="allowed_picking_ids" position="after">
+                <field name="partner_allowed_picking_ids" invisible="1"/>
+            </field>
+            <xpath expr="//field[@name='picking_ids'][@widget='many2many']" position="attributes">
+                <attribute name="readonly">not picking_type_id or state not in ['draft', 'in_progress']</attribute>
+                <attribute name="domain">[('id', 'in', partner_allowed_picking_ids)]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='picking_ids'][@widget='stock_picking_many2many']" position="attributes">
+                <attribute name="readonly">not picking_type_id or state not in ['draft', 'in_progress']</attribute>
+                <attribute name="domain">[('id', 'in', partner_allowed_picking_ids)]</attribute>
+            </xpath>
+
             <button name="action_cancel" position="attributes">
                 <attribute name="groups">stock_ux.allow_picking_cancellation</attribute>
             </button>
 
+            <!-- Reemplazamos el botón Print nativo (visible para in_progress y done)
+                 por dos botones: uno para in_progress (batch transfer) y otro
+                 para done (delivery slip), igual que en los pickings nativos. -->
+            <button name="action_print" position="replace">
+                <button name="action_print" invisible="state != 'in_progress'" string="Print" type="object" data-hotkey="o"/>
+                <button name="action_print_delivery_slip" invisible="state != 'done'" string="Print" type="object" data-hotkey="o"/>
+            </button>
+
             <xpath expr="//div" position="inside">
-                <button name="add_picking_operation" class="oe_stat_button" icon="fa-bars" type="object" invisible="state in ('draft', 'cancel', 'done')">
-                    <div class="o_form_field o_stat_info">
-                        <span class="o_stat_text">Operaciones Detalladas</span>
-                    </div>
-                </button>
                 <button name="action_view_stock_picking" class="oe_stat_button" icon="fa-truck" type="object">
                     <div class="o_form_field o_stat_info">
                         <field string="Pickings" name="picking_count" widget="statinfo" />
                     </div>
                 </button>
             </xpath>
-            <field name="user_id" position="before">
-                <field name="voucher_required" invisible="1"/>
-                <!-- <field name="picking_type_id"/> -->
-                <!-- al final lo sacamos porque ya lo estamos usando para otros tipos -->
-                <!-- como por ahora solo lo usamos para entrada lo restringimos -->
-                <field name="partner_id" context="{'res_partner_search_mode': picking_type_code == 'incoming' and 'supplier' or 'customer'}"/>
-                <!-- <field name="partner_id" context="{'search_default_supplier':1, 'default_supplier':1, 'default_customer':0}" domain="[('supplier','=',True)]"/> -->
-                <field name="voucher_number" invisible="picking_type_code != 'incoming'" required="voucher_required == True"/>
-                <field name="number_of_packages"/>
-                <!-- <field name="voucher_ids" attrs="{'invisible': [('picking_type_code','!=','incoming')]}" widget="many2many_tags" context="{'default_batch_picking': id}" domain="[('id', '=', False)]" options="{'create':True, 'create_edit':True}}"/> -->
+            <field name="picking_type_id" position="before">
+                <field name="partner_id"
+                       readonly="state in ('done', 'cancel')"
+                       context="{'res_partner_search_mode': picking_type_code == 'incoming' and 'supplier' or 'customer'}"/>
             </field>
-
-            <field name="picking_ids" position="attributes">
-                <attribute name="context">{'show_print_button': 1}</attribute>
-                <attribute name="domain">[('company_id', '=', company_id), ('state', 'in', ('confirmed', 'partially_available', 'assigned')), ('picking_type_id', '=', picking_type_id)] if not partner_id else [('company_id', '=', company_id), ('state', 'in', ('confirmed', 'partially_available', 'assigned')), ('picking_type_id', '=', picking_type_id), ('partner_id', '=', partner_id)]</attribute>
-            </field>
-
-            <field name="move_line_ids" position="attributes">
-                <attribute name="context">{'from_batch': True}</attribute>
-            </field>
-
-            <field name="move_ids" position="attributes">
-                <!-- usamos de vista tree la misma que se usan en los pickins y ademas mostramos el campo del picking -->
-                <attribute name="context">{'show_picking': True, 'list_view_ref': 'stock.view_move_picking_tree'}</attribute>
-            </field>
-
+            <!-- dejamos user despues de type para que quede mas parecido a pickings -->
             <field name="picking_type_id" position="after">
-                <button name="action_done" string="Set all Done" type="object" icon="fa-check" invisible="state not in ('confirmed', 'assigned', 'waiting', 'partially_available')"/>
+                <field name="user_id" position="move"/>
             </field>
-
+            <group id="batch_delivery_data" position="after">
+                <group id="column2">
+                    <field name="number_of_packages" invisible="picking_type_code == 'incoming' or not partner_id"/>
+                </group>
+            </group>
+            <!-- dejamos scheduled_date del lado derecho igual que en pickings -->
+            <field name="number_of_packages" position="before">
+                <field name="scheduled_date" position="move"/>
+            </field>
             <xpath expr="//notebook" position="inside">
                 <page string="Notes">
                     <field name="notes" colspan="4" nolabel="1"/>
